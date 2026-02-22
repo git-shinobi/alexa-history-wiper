@@ -141,7 +141,7 @@
             if (dateToggleBtn.classList.contains('fa-chevron-down')) {
                 log("🔽 Date filter accordion is compressed. Expanding...");
                 dateToggleBtn.click();
-                await sleep(1000); // Wait for the animation
+                await sleep(1500); // Increased wait for animation
             } else {
                 log("🔼 Date filter accordion is already expanded.");
             }
@@ -149,8 +149,14 @@
             log("⚠️ Could not locate the specific date toggle button. Attempting fallback...");
             const dateHeader = Array.from(document.querySelectorAll('span, div')).find(el => el.innerText && el.innerText.trim().startsWith('Filter by date'));
             if(dateHeader) {
+                // Aggressive click strategy: Hit the text, the parent container, and any buttons inside it
                 dateHeader.click();
-                await sleep(1000);
+                if (dateHeader.parentElement) {
+                    dateHeader.parentElement.click();
+                    const nestedBtn = dateHeader.parentElement.querySelector('button');
+                    if (nestedBtn) nestedBtn.click();
+                }
+                await sleep(1500); // Increased wait for animation to ensure visibility
             }
         }
 
@@ -201,6 +207,7 @@
         log("2️⃣ Switching back to 'All History' to resume the mission...");
         await clickFilterOption('All History');
         log("⏳ Waiting for the main enemy spy network to reconnect...");
+        await sleep(3000); // Buffer to allow the stale "No records found" text to clear from the DOM
         await waitForNextEnemySpies(15000);
     };
 
@@ -250,21 +257,54 @@
         let currentSpyCount = visibleCheckboxes.length;
 
         if (currentSpyCount === 0) {
-            const pageText = document.body.innerText;
+            let pageText = document.body.innerText;
             if (pageText.includes('No records found') || pageText.includes('End of list')) {
-                log("🎌 The end of the list was reached. Mission accomplished. 🥷💨");
-                keepRunning = false;
-                break;
+                
+                // BUGFIX: Prevent improper termination from "Today" leftover text
+                log("👀 Verifying Intel: Double checking that the area is truly clear...");
+                await sleep(3000); // Give React time to transition in case it's a stale UI
+                
+                // Re-fetch state after the pause
+                pageText = document.body.innerText;
+                let newCheckboxes = getVisibleCheckboxes();
+                
+                if (newCheckboxes.length === 0 && (pageText.includes('No records found') || pageText.includes('End of list'))) {
+                    
+                    // SAFETY CHECK: Are we actually on the "All History" filter?
+                    const currentFilter = document.querySelector('.selected-filter');
+                    if (currentFilter && !currentFilter.innerText.includes('All History')) {
+                        log("⚠️ Intel Verification Failed: The active filter is NOT 'All History'. We are stranded. Forcing retry...");
+                        await tacticalSoftRefresh();
+                        continue;
+                    }
+
+                    log("🎌 The end of the list was reached. Mission accomplished. 🥷💨");
+                    keepRunning = false;
+                    break;
+                } else {
+                    log("👻 Phantom signal detected (Stale UI). Area is not clear yet. Resuming...");
+                    continue; // The UI was a mirage, loop around and try again
+                }
+                
             } else {
-                // EDGE CASE FIX: Impatient Ninja Bug. Don't immediately refresh. Give it 3 tries.
+                // BUGFIX: If the page still says "Loading...", the 15-second wait at the top of the loop already failed.
+                // Do NOT poll multiple times, or it causes a 2-minute infinite timeout trap!
+                if (document.body.innerText.includes('Loading your Alexa history...')) {
+                    log("⚠️ Amazon is permanently jammed on 'Loading...'. Forcing immediate tactical refresh...");
+                    await tacticalSoftRefresh();
+                    emptyChecks = 0;
+                    continue;
+                }
+
+                // OPTIMIZATION: Fast polling for UI render delay (Only happens if "Loading" text is gone but boxes haven't drawn yet)
                 emptyChecks++;
-                if (emptyChecks >= 3) {
+                if (emptyChecks >= 3) { // Reverted back to 3 checks
                     log("⚠️ Page seems frozen without checkboxes. Forcing tactical refresh...");
                     await tacticalSoftRefresh();
                     emptyChecks = 0; // Reset after refresh
                 } else {
                     log(`⏳ Still waiting for Amazon to render history items (Attempt ${emptyChecks}/3)...`);
-                    await sleep(3000);
+                    await sleep(500); 
                 }
                 continue; 
             }
