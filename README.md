@@ -14,7 +14,7 @@ Before initiating the strike, you must prepare the battlefield:
 
 2. **Set the Intel Filters:** Manually set the filters to:
 
-   * **Date Range:** "All History"
+   * **Date Range:** "All History" (the script will select this automatically if you don't)
    * **Devices:** "All Devices"
    * **Profiles:** "All Profiles"
 
@@ -43,7 +43,7 @@ Once the enemy spies are visible on your screen:
 * **Chakra Awareness:** Uses a `MutationObserver` to intelligently wait for Amazon's slow UI to load the next group of spies.
 * **Systematic Targeting:** Automatically handles "Select Mode," batch selection, and deletion confirmation.
 * **Shadow Logging:** Beautifully stylized, red-and-black console logs keep you updated on the mission's progress.
-* **Resilience:** Built-in retries and safety timeouts to ensure the script doesn't lose its way if the server lags.
+* **Resilience:** Built-in retries and safety timeouts to ensure the script doesn't lose its way if the server lags.  Added handling for Amazon bug where history loading gets stuck on older entries.
 
 ## ⚠️ Ninja's Warning
 
