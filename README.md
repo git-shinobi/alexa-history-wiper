@@ -36,6 +36,8 @@ Once the enemy spies are visible on your screen:
 
 5. Press **Enter** and watch the Git Shinobi clear the path.
 
+&nbsp;&nbsp;&nbsp;&nbsp;<img width="586" height="623" alt="image" src="https://github.com/user-attachments/assets/b4370996-f11a-4046-967c-2863db548d42" />
+
 ## 💥 Features
 
 * **Chakra Awareness:** Uses a `MutationObserver` to intelligently wait for Amazon's slow UI to load the next group of spies.
