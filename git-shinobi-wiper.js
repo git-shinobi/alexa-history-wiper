@@ -1,16 +1,16 @@
 /**
- * GIT SHINOBI'S ALEXA HISTORY WIPER 🥷⚔️
+ * Git Shinobi's ALEXA HISTORY WIPER 🥷⚔️
  * * - PRE-REQUISITES -
  * 1. Navigate to: https://www.amazon.com/alexa-privacy/apd/rvh
- * 2. Set filters manually: "All History", "All Devices", "All Profiles" 
- * 3. WAIT FOR THE FIRST HISTORY SET TO LOAD BEFORE MOVING ON TO STEP 4
- * 4. Open Developer Console (F12), paste this script, and press Enter.
+ * 2. WAIT FOR THE PAGE TO LOAD
+ * 3. Open Developer Console (F12), paste this script, and press Enter.
  */
 
 (async function processGitShinobiDeletion() {
+    // Custom logging function to make messages stand out in the console
     const log = (msg) => {
         console.log(
-            '%c[🥷 Git Shinobi\'s Alexa History Wiper ⚔️]%c ' + msg, 
+            '%c[🥷 Git Shinobi\'s Wiper ⚔️]%c ' + msg, 
             'background: #111; color: #ff3333; font-weight: bold; padding: 2px 4px; border-radius: 3px; border: 1px solid #ff3333;', 
             'color: inherit; background: transparent;'
         );
@@ -18,7 +18,7 @@
 
     log("⛩️ Starting Git Shinobi's Alexa History Wiper...");
 
-    // Waits for a specific element to load on the page
+    // Helper function: Waits for a specific element to load on the page
     const waitForElement = async (selector, timeout = 10000) => {
         const existingEl = document.querySelector(selector);
         if (existingEl) return existingEl;
@@ -33,7 +33,6 @@
             });
             observer.observe(document.body, { childList: true, subtree: true });
             
-            // Timeout to prevent the script from getting stuck
             setTimeout(() => { 
                 observer.disconnect(); 
                 resolve(null); 
@@ -41,9 +40,9 @@
         });
     };
 
-    // Waits for a specific element to disappear from the page
+    // Helper function: Waits for a specific element to disappear
     const waitForDisconnect = async (selector, timeout = 15000) => {
-        if (!document.querySelector(selector)) return; // Already gone
+        if (!document.querySelector(selector)) return; 
 
         return new Promise(resolve => {
             const observer = new MutationObserver(() => {
@@ -72,17 +71,14 @@
                 const selectBtn = document.querySelector('.rah-select-chats-btn');
                 const isSelectVisible = selectBtn && selectBtn.offsetWidth > 0;
 
-                // We are ready if the page is no longer loading, and we see either the Select button or the empty state message
                 if (!isLoading && (isSelectVisible || isFinished)) {
                     return true;
                 }
                 return false;
             };
 
-            // If it is already loaded, proceed immediately
             if (checkState()) return resolve(true);
 
-            // Otherwise, monitor the page for changes until it finishes loading
             const observer = new MutationObserver(() => {
                 if (checkState()) {
                     observer.disconnect();
@@ -98,106 +94,231 @@
         });
     };
 
-    // Provides a pause to allow the interface to catch up
+    // Helper function: Provides a small pause to allow the interface to catch up
     const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    // Helper function: Click a specific filter option by text
+    const clickFilterOption = async (optionText) => {
+        const filterBar = document.querySelector('#filters-selected-bar');
+        if (!filterBar) {
+            log("❌ Could not locate the main filter bar.");
+            return false;
+        }
+
+        // Check if already applied (saves time on start)
+        const selectedFilterSpan = filterBar.querySelector('.selected-filter');
+        if (selectedFilterSpan && selectedFilterSpan.innerText.includes(optionText)) {
+            log(`✔️ '${optionText}' filter is already active.`);
+            return true;
+        }
+
+        // 1. Check Main Menu State (Look for the chevron icon)
+        const mainToggleBtn = filterBar.querySelector('button.apd-expand-toggle-button, button.fa');
+        if (mainToggleBtn && mainToggleBtn.classList.contains('fa-chevron-down')) {
+            log("🔽 Main menu is compressed. Expanding...");
+            mainToggleBtn.click();
+            await sleep(1500);
+        } else if (!mainToggleBtn) {
+            // Fallback: click the bar itself if no chevron found
+            filterBar.click();
+            await sleep(1500);
+        } else {
+            log("🔼 Main menu is already expanded.");
+        }
+
+        // 2. Check "Filter by date" Accordion State
+        const allToggleButtons = Array.from(document.querySelectorAll('button.apd-expand-toggle-button, button.fa'));
+        let dateToggleBtn = null;
+
+        for (const btn of allToggleButtons) {
+            if (btn.parentElement && btn.parentElement.innerText.includes('Filter by date')) {
+                dateToggleBtn = btn;
+                break;
+            }
+        }
+
+        if (dateToggleBtn) {
+            if (dateToggleBtn.classList.contains('fa-chevron-down')) {
+                log("🔽 Date filter accordion is compressed. Expanding...");
+                dateToggleBtn.click();
+                await sleep(1000); // Wait for the animation
+            } else {
+                log("🔼 Date filter accordion is already expanded.");
+            }
+        } else {
+            log("⚠️ Could not locate the specific date toggle button. Attempting fallback...");
+            const dateHeader = Array.from(document.querySelectorAll('span, div')).find(el => el.innerText && el.innerText.trim().startsWith('Filter by date'));
+            if(dateHeader) {
+                dateHeader.click();
+                await sleep(1000);
+            }
+        }
+
+        // 3. Find and select the actual option
+        const targetOpts = Array.from(document.querySelectorAll('label, span, div, li'))
+            .filter(el => el.innerText && el.innerText.trim() === optionText && el.offsetWidth > 0);
+        
+        if (targetOpts.length > 0) {
+            // The deepest nested element containing the text is usually the right clickable target
+            targetOpts[targetOpts.length - 1].click();
+            log(`🎯 Selected '${optionText}' filter.`);
+            await sleep(1000);
+        } else {
+            log(`❌ Could not find visible '${optionText}' option. Menu state may be out of sync.`);
+            return false;
+        }
+        
+        // 4. Apply the changes (or close the menu if no apply button exists)
+        const buttons = Array.from(document.querySelectorAll('button'));
+        const applyBtn = buttons.find(btn => (btn.innerText.includes('Apply') || btn.innerText.includes('Submit')) && btn.offsetWidth > 0);
+        
+        if (applyBtn) {
+            applyBtn.click();
+            await sleep(1500);
+        } else {
+            // Re-find the main menu toggle to close it properly
+            const closeMainBtn = document.querySelector('#filters-selected-bar button.apd-expand-toggle-button, #filters-selected-bar button.fa');
+            if (closeMainBtn && closeMainBtn.classList.contains('fa-chevron-up')) {
+                closeMainBtn.click();
+            } else {
+                filterBar.click(); // Fallback close
+            }
+            await sleep(1500);
+        }
+        return true;
+    };
+
+    // Helper function: Force Amazon's React UI to reload data by toggling filters
+    const tacticalSoftRefresh = async () => {
+        log("🔄 STUCK STATE DETECTED: Executing tactical filter toggle (Today -> All History)...");
+        
+        // Step 1: Switch to "Today" to clear the jammed state
+        log("1️⃣ Switching to 'Today' to clear the jammed network...");
+        await clickFilterOption('Today');
+        await waitForNextEnemySpies(15000); // Wait for the 'No records found' or loading to finish
+
+        // Step 2: Switch back to "All History" to reload the target list
+        log("2️⃣ Switching back to 'All History' to resume the mission...");
+        await clickFilterOption('All History');
+        log("⏳ Waiting for the main enemy spy network to reconnect...");
+        await waitForNextEnemySpies(15000);
+    };
+
+    // --- AUTOMATED PRE-REQUISITES ---
+    log("⚙️ Executing initial battlefield prep: Setting filter to 'All History'...");
+    await clickFilterOption('All History');
+    log("⏳ Waiting for initial Intel to load...");
+    await waitForNextEnemySpies(15000);
 
     let cycles = 0;
     let keepRunning = true;
+    let emptyChecks = 0; // Added: Track how many times we've seen an empty page
 
     while (keepRunning) {
-        // Ensure the page is not in a loading state before trying to interact
         if (document.body.innerText.includes('Loading your Alexa history...')) {
-            log("💨 Amazon is currently loading history data. Waiting in the shadows... (this is normal)");
+            log("💨 Amazon is currently loading history data. Waiting in the shadows...");
             await waitForNextEnemySpies(15000);
         }
 
-        // Step 1: Check the current page state and enter selection mode if necessary
         let selectBtn = document.querySelector('.rah-select-chats-btn');
         let allCheckboxes = document.querySelectorAll('input[type="checkbox"]');
         
-        // If the page is completely blank or reloading, wait a moment
         if (!selectBtn && allCheckboxes.length === 0) {
-            log("🕵️ Page appears to be reloading. Waiting for spies to appear...");
+            log("🕵️ Page appears to be reloading. Waiting for elements to appear...");
             await sleep(3000);
             selectBtn = document.querySelector('.rah-select-chats-btn');
         }
 
-        // Verify if the Select button is actually visible on the screen
-        let isSelectVisible = selectBtn && selectBtn.offsetWidth > 0;
-
-        if (isSelectVisible) {
-            log("⚔️ Entering spy targeting mode...");
-            selectBtn.click();
-            await sleep(800); // Pause to allow the checkboxes to render
-        }
-
-        // Step 2: Find and select all visible items
+        // Move getVisibleCheckboxes up so we can use it to verify Select state
         const getVisibleCheckboxes = () => {
             return Array.from(document.querySelectorAll('input[type="checkbox"]'))
                         .filter(box => box.offsetWidth > 0 || box.offsetHeight > 0);
         };
 
         let visibleCheckboxes = getVisibleCheckboxes();
+        let isSelectVisible = selectBtn && selectBtn.offsetWidth > 0;
 
-        if (visibleCheckboxes.length === 0) {
-            // The true indicator of being done is the "No records found" or "End of list" text
+        // EDGE CASE FIX: Only click select if there aren't already visible checkboxes
+        if (isSelectVisible && visibleCheckboxes.length === 0) {
+            log("⚔️ Entering selection mode...");
+            selectBtn.click();
+            await sleep(800); 
+            // Re-fetch checkboxes now that we've entered selection mode
+            visibleCheckboxes = getVisibleCheckboxes();
+        }
+
+        let currentSpyCount = visibleCheckboxes.length;
+
+        if (currentSpyCount === 0) {
             const pageText = document.body.innerText;
             if (pageText.includes('No records found') || pageText.includes('End of list')) {
                 log("🎌 The end of the list was reached. Mission accomplished. 🥷💨");
                 keepRunning = false;
                 break;
             } else {
-                log("⏳ Still waiting for Amazon to load history items. Concealed and waiting... (this is normal)");
-                await sleep(3000);
+                // EDGE CASE FIX: Impatient Ninja Bug. Don't immediately refresh. Give it 3 tries.
+                emptyChecks++;
+                if (emptyChecks >= 3) {
+                    log("⚠️ Page seems frozen without checkboxes. Forcing tactical refresh...");
+                    await tacticalSoftRefresh();
+                    emptyChecks = 0; // Reset after refresh
+                } else {
+                    log(`⏳ Still waiting for Amazon to render history items (Attempt ${emptyChecks}/3)...`);
+                    await sleep(3000);
+                }
                 continue; 
             }
         }
+        
+        // Reset empty checks since we successfully found targets
+        emptyChecks = 0; 
 
-        // Official start of the enemy spies processing
         cycles++;
         log(`\n🔥 --- Processing Enemy Spies Group ${cycles} --- 🔥`);
-        log(`🎯 Found ${visibleCheckboxes.length} spies on the screen. Targeting them now...`);
+        log(`🎯 Found ${currentSpyCount} targets on the screen. Selecting them now...`);
         
         visibleCheckboxes.forEach(box => {
             if (!box.checked) box.click(); 
         });
 
-        // Pause to allow the system to register selections
         await sleep(800);
 
-        // Step 3: Click the main Delete button
         let deleteMainBtn = await waitForElement('.rah-delete-selected-btn', 3000);
         if (deleteMainBtn) {
             deleteMainBtn.click();
-            log("🗡️ Initiating strikes for the selected targets.");
+            log("🗡️ Initiating strike (delete) for the selected targets.");
         } else {
-            log("❌ Delete button did not appear, so could not strike. The page may be refreshing. Falling back and retrying...");
+            log("❌ Strike button did not appear. Falling back and retrying...");
             await sleep(2000);
-            cycles--; // Keep the enemy spies group count accurate on retry
+            cycles--; 
             continue; 
         }
 
-        // Step 4: Click the Confirm button in the popup dialog
         const confirmBtn = await waitForElement('.apd-large-block-button.button-blue', 5000);
         if (confirmBtn) {
             confirmBtn.click();
             log("💥 Confirmed strike. Waiting for the server to process...");
         } else {
-            log("❌ Spy termination not confirmed in time. Falling back and retrying...");
-            cycles--; // Keep the enemy spies group count accurate on retry
+            log("❌ The confirmation dialog did not appear in time. Falling back and retrying...");
+            cycles--; 
             continue;
         }
 
-        // Step 5: Wait for deletion to finish
-        log("💨 Waiting for comfirmation of spy termination to clear...");
+        log("💨 Waiting for the deletion confirmation to clear...");
         await waitForDisconnect('.apd-large-block-button.button-blue', 15000);
         
-        // Wait for next group of enemy spies to render
         log("⏳ Waiting for the next group of enemy spies to load on the page...");
-        await waitForNextEnemySpies(15000);
+        let nextDataLoaded = await waitForNextEnemySpies(15000);
+        
+        // --- BUGFIX: Amazon "Stuck on 1 item" Soft Refresh ---
+        // If it times out waiting for the next batch, and we only deleted 1 item, the UI is likely frozen.
+        if (!nextDataLoaded && currentSpyCount === 1) {
+            log("🔄 STUCK STATE DETECTED: The Amazon network is jammed after a single spy elimination.");
+            await tacticalSoftRefresh();
+        }
         
         await sleep(500); 
     }
 
-    log("🏆 Git Shinobi's Wiper process has finished successfully.  Mission accomplished. 🥷💨");
+    log("🏆 Git Shinobi's Wiper process has finished successfully.");
 })();
